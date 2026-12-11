@@ -5,6 +5,7 @@ import asyncio
 from sqlalchemy.future import select
 from app.utils.security import get_password_hash
 from app.models.base import Base
+from app.models.plan_model import Plan
 
 class DatabaseManager:
     def __init__(self):
@@ -67,6 +68,26 @@ async def create_super_admin(db_session):
     await db_session.commit()
     print(f"Super admin user '{SUPERADMIN_USERNAME}' created successfully.")
 
+async def create_default_trial_plan(db_session):
+    """Ensure the default trial plan exists after database initialization."""
+    result = await db_session.execute(select(Plan).filter(Plan.name == "Trial Plan"))
+    if result.scalar_one_or_none():
+        print("Default trial plan already exists.")
+        return
+
+    db_session.add(Plan(
+        name="Trial Plan",
+        price=0,
+        question_quota=100,
+        max_users=1,
+        document_quota=5,
+        allow_custom_prompts=False,
+        api_access=False,
+        is_active=True,
+    ))
+    await db_session.commit()
+    print("Default trial plan created successfully.")
+
 async def init_db():
     """
     Creates all database tables and the initial super admin.
@@ -83,6 +104,7 @@ async def init_db():
     
     async for db in db_manager.get_db_session():
         try:
+            await create_default_trial_plan(db)
             await create_super_admin(db)
         finally:
             # This will exhaust the generator and close the session
