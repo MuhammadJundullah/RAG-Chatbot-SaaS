@@ -5,7 +5,7 @@ from app.core.celery_app import celery_app
 from app.core.database import DatabaseManager
 import app.repository.document_repository as doc_repo_module
 from app.modules.documents.ocr_service import extract_text_from_file
-from app.modules.documents.rag_service import RAGService
+from app.modules.documents.rag_service import rag_service
 from app.models.document_model import DocumentStatus
 from app.utils.object_storage import download_object
 
@@ -69,7 +69,6 @@ async def _run_embedding_processing(document_id: int):
     The actual async logic for embedding processing, including deletion of old embeddings
     and addition of new ones via Celery.
     """
-    rag_service = RAGService()
     local_db_manager = DatabaseManager()
     async with local_db_manager.async_session_maker() as db:
         doc = await doc_repo_module.document_repository.get_document(db, document_id)
