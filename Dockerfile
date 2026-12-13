@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
     libpq5 \
     curl \
+    supervisor \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
@@ -20,10 +21,8 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
-
-# Upload assets are runtime data, not source artifacts.
-RUN mkdir -p static/company_logos static/employee_profiles static/admin_profiles
+COPY docker/supervisord.conf /etc/supervisor/conf.d/app.conf
 
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["/usr/bin/supervisord", "-n", "-c", "/etc/supervisor/conf.d/app.conf"]

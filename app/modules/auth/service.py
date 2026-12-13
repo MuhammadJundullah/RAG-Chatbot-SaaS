@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 
 from app.utils.generators import generate_company_code, generate_reset_token
 from app.utils.email_sender import send_brevo_email
-from app.utils.file_manager import save_uploaded_file, delete_static_file
+from app.utils.file_manager import save_uploaded_file, delete_uploaded_file
 from app.modules.subscription.service import subscription_service
 from sqlalchemy import func, select
 
@@ -126,7 +126,7 @@ async def register_employee_by_admin(db: AsyncSession, employee_data: user_schem
 
     profile_picture_url = None
     if profile_picture_file and profile_picture_file.filename:
-        UPLOAD_DIR = "static/employee_profiles"
+        UPLOAD_DIR = "employee_profiles"
         try:
             profile_picture_url = await save_uploaded_file(profile_picture_file, UPLOAD_DIR) # Use helper
         except Exception as e:
@@ -173,9 +173,9 @@ async def delete_employee_by_admin(db: AsyncSession, company_id: int, employee_i
     if employee.company_id != company_id:
         raise EmployeeDeletionError(detail="Not authorized to delete this employee.", status_code=403)
 
-    # If employee has a profile picture, delete it from the local filesystem
+    # Remove the employee's profile picture from object storage.
     if employee.profile_picture_url:
-        delete_static_file(employee.profile_picture_url) # Use helper
+        await delete_uploaded_file(employee.profile_picture_url)
 
     await user_repository.delete_user(db, user_id=employee.id)
     return {"message": "Employee deleted successfully."}
@@ -188,7 +188,7 @@ async def update_employee_by_admin(
     profile_picture_file: UploadFile = None
 ) -> user_model.Users:
     """
-    Updates an employee's data, including their profile picture stored locally.
+    Updates an employee's data, including their profile picture in object storage.
     """
     employee = await user_repository.get_user(db, user_id=employee_id)
 
@@ -201,13 +201,13 @@ async def update_employee_by_admin(
         update_data["password"] = get_password_hash(update_data["password"])
 
     if profile_picture_file and profile_picture_file.filename:
-        UPLOAD_DIR = "static/employee_profiles"
+        UPLOAD_DIR = "employee_profiles"
         try:
             new_profile_picture_url = await save_uploaded_file(profile_picture_file, UPLOAD_DIR) # Use helper
 
             # Delete old profile picture if it exists
             if employee.profile_picture_url:
-                delete_static_file(employee.profile_picture_url) # Use helper
+                await delete_uploaded_file(employee.profile_picture_url)
 
             update_data["profile_picture_url"] = new_profile_picture_url
         except Exception as e:

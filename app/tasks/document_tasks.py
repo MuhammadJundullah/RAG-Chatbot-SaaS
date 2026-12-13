@@ -142,7 +142,7 @@ async def _run_embedding_processing(document_id: int):
     retry_jitter=True
 )
 def process_ocr_task(self, document_id: int):
-    """Celery task to perform OCR on a document stored locally."""
+    """Celery task to perform OCR on a document stored in S3."""
     try:
         loop = asyncio.get_event_loop()
         loop.run_until_complete(_run_ocr_processing(document_id))

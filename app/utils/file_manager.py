@@ -1,52 +1,65 @@
+import asyncio
+import logging
 import os
 import uuid
-import pathlib
-import logging
+from typing import Optional
+from urllib.parse import urlparse
+
 from fastapi import UploadFile
 
+from app.core.config import settings
+from app.utils.object_storage import delete_object, public_object_url, upload_object
+
+
+def _object_key_from_upload_dir(upload_dir: str, filename: str) -> str:
+    category = os.path.basename(upload_dir.rstrip("/"))
+    extension = os.path.splitext(filename)[1].lower()
+    return f"uploads/{category}/{uuid.uuid4()}{extension}"
+
+
+async def save_uploaded_bytes(
+    content: bytes,
+    filename: str,
+    upload_dir: str,
+    content_type: Optional[str] = None,
+) -> str:
+    key = _object_key_from_upload_dir(upload_dir, filename)
+    await asyncio.to_thread(upload_object, key, content, content_type)
+    return public_object_url(key)
+
+
 async def save_uploaded_file(file: UploadFile, upload_dir: str) -> str:
-    """
-    Saves an uploaded file to the specified directory and returns its relative URL path.
-    """
     if not file.filename:
         raise ValueError("No file name provided.")
 
-    # Ensure the upload directory exists
-    pathlib.Path(upload_dir).mkdir(parents=True, exist_ok=True)
-
-    # Generate a unique filename
-    file_extension = os.path.splitext(file.filename)[1]
-    file_uuid = str(uuid.uuid4())
-    filename = f"{file_uuid}{file_extension}"
-    file_path = os.path.join(upload_dir, filename)
-
     try:
-        file_content = await file.read()
-        with open(file_path, "wb") as f:
-            f.write(file_content)
-        
-        # Return the URL path (e.g., /static/employee_profiles/filename.ext)
-        return f"/{file_path}"
-    except Exception as e:
-        logging.error(f"Failed to save uploaded file {file.filename} to {file_path}: {e}")
+        content = await file.read()
+        return await save_uploaded_bytes(
+            content,
+            file.filename,
+            upload_dir,
+            file.content_type,
+        )
+    except Exception:
+        logging.exception("Failed to upload file %s to object storage", file.filename)
         raise
 
-def delete_static_file(file_url: str):
-    """
-    Deletes a static file from the filesystem given its URL path.
-    """
+
+async def delete_uploaded_file(file_url: Optional[str]) -> None:
     if not file_url:
         return
 
-    # Convert URL path (e.g., /static/...) to local filesystem path
-    # Remove leading '/' if present
-    local_file_path = file_url.lstrip('/') 
+    parsed = urlparse(file_url)
+    public_base = (settings.PUBLIC_S3_BASE_URL or f"{settings.S3_ENDPOINT_URL.rstrip('/')}/{settings.S3_BUCKET_NAME}").rstrip("/")
+    if file_url.startswith(f"{public_base}/"):
+        key = file_url[len(public_base) + 1:]
+    elif not parsed.scheme and file_url.startswith("uploads/"):
+        key = file_url
+    else:
+        # Ignore legacy local paths and URLs that are not owned by this bucket.
+        return
 
-    if os.path.exists(local_file_path):
-        try:
-            os.remove(local_file_path)
-            logging.info(f"Deleted static file: {local_file_path}")
-        except OSError as e:
-            logging.error(f"Failed to delete static file {local_file_path}: {e}")
-            # Decide whether to raise an error or just log it.
-            # For now, we'll log and allow the process to continue.
+    try:
+        await asyncio.to_thread(delete_object, key)
+    except Exception:
+        logging.exception("Failed to delete object %s from storage", key)

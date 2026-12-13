@@ -28,3 +28,11 @@ def download_object(key: str) -> bytes:
 
 def delete_object(key: str) -> None:
     _client().delete_object(Bucket=settings.S3_BUCKET_NAME, Key=key)
+
+
+def public_object_url(key: str) -> str:
+    base_url = (
+        settings.PUBLIC_S3_BASE_URL or
+        f"{settings.S3_ENDPOINT_URL.rstrip('/')}/{settings.S3_BUCKET_NAME}"
+    ).rstrip("/")
+    return f"{base_url}/{key.lstrip('/')}"

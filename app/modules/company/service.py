@@ -4,15 +4,13 @@ from sqlalchemy.future import select
 from sqlalchemy import func
 from typing import List, Optional
 from datetime import datetime
-import uuid
-import os
 
 from app.repository.company_repository import company_repository
 from app.repository import user_repository
 from app.models import user_model, company_model, chatlog_model
 from app.schemas import user_schema, company_schema
-from app.core.config import settings
 from app.utils.security import get_password_hash
+from app.utils.file_manager import save_uploaded_bytes, delete_uploaded_file
 
 async def get_company_users_by_admin_service(
     db: AsyncSession,
@@ -111,25 +109,16 @@ async def update_company_by_admin_service(
     logo_path_to_update = db_company.logo_s3_path
 
     if logo_file and logo_file.filename:
-        UPLOAD_DIR = "static/company_logos"
-        os.makedirs(UPLOAD_DIR, exist_ok=True)
-
-        file_extension = os.path.splitext(logo_file.filename)[1]
-        logo_uuid = str(uuid.uuid4())
-        filename = f"{logo_uuid}{file_extension}"
-        file_path = os.path.join(UPLOAD_DIR, filename)
-        
         try:
             content = await logo_file.read()
-            with open(file_path, "wb") as f:
-                f.write(content)
-            
-            logo_path_to_update = f"/{file_path}"
-
+            logo_path_to_update = await save_uploaded_bytes(
+                content,
+                logo_file.filename,
+                "company_logos",
+                logo_file.content_type,
+            )
             if db_company.logo_s3_path:
-                old_file_path = db_company.logo_s3_path.lstrip('/')
-                if os.path.exists(old_file_path) and old_file_path != file_path:
-                    os.remove(old_file_path)
+                await delete_uploaded_file(db_company.logo_s3_path)
 
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to upload logo: {e}")

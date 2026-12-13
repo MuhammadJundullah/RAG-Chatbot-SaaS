@@ -6,8 +6,6 @@ from math import ceil
 from fastapi import HTTPException, status, UploadFile
 import csv # Import csv
 import io # Import io
-import os
-import uuid
 
 from app.repository.company_repository import company_repository
 from app.schemas import company_schema
@@ -16,7 +14,7 @@ from app.models.log_model import ActivityLog
 from app.utils.email_sender import send_brevo_email
 from app.repository.user_repository import user_repository
 from app.utils.security import get_password_hash
-from app.utils.file_manager import save_uploaded_file, delete_static_file
+from app.utils.file_manager import save_uploaded_file, save_uploaded_bytes, delete_uploaded_file
 from app.schemas import user_schema
 from app.models.company_model import Company
 from app.models.subscription_model import Subscription
@@ -399,22 +397,12 @@ async def update_company_by_superadmin_service(
     if payload.logo_s3_path is not None:
         logo_path_to_update = payload.logo_s3_path
     if logo_file and logo_file.filename:
-        UPLOAD_DIR = "static/company_logos"
-        os.makedirs(UPLOAD_DIR, exist_ok=True)
         content = await _read_logo_file(logo_file)
-        file_extension = os.path.splitext(logo_file.filename)[1] or ".png"
-        filename = f"{uuid.uuid4()}{file_extension}"
-        file_path = os.path.join(UPLOAD_DIR, filename)
-        with open(file_path, "wb") as f:
-            f.write(content)
-        logo_path_to_update = f"/{file_path}"
+        logo_path_to_update = await save_uploaded_bytes(
+            content, logo_file.filename, "company_logos", logo_file.content_type
+        )
         if company.logo_s3_path:
-            old_file_path = company.logo_s3_path.lstrip('/')
-            if os.path.exists(old_file_path) and old_file_path != file_path:
-                try:
-                    os.remove(old_file_path)
-                except OSError:
-                    pass
+            await delete_uploaded_file(company.logo_s3_path)
 
     update_data = {
         "name": payload.name,
@@ -435,10 +423,10 @@ async def update_company_by_superadmin_service(
         if payload.admin_password:
             target_admin.hashed_password = get_password_hash(payload.admin_password)
         if admin_profile_picture_file and admin_profile_picture_file.filename:
-            UPLOAD_DIR = "static/admin_profiles"
+            UPLOAD_DIR = "admin_profiles"
             new_profile_picture_url = await save_uploaded_file(admin_profile_picture_file, UPLOAD_DIR)
             if target_admin.profile_picture_url:
-                delete_static_file(target_admin.profile_picture_url)
+                await delete_uploaded_file(target_admin.profile_picture_url)
             target_admin.profile_picture_url = new_profile_picture_url
         db.add(target_admin)
 
@@ -553,15 +541,13 @@ async def create_company_by_superadmin_service(
         activation_email_sent=payload.is_active,
     )
     if company_logo_file and company_logo_file.filename:
-        UPLOAD_DIR = "static/company_logos"
-        os.makedirs(UPLOAD_DIR, exist_ok=True)
         content = await _read_logo_file(company_logo_file)
-        file_extension = os.path.splitext(company_logo_file.filename)[1] or ".png"
-        filename = f"{uuid.uuid4()}{file_extension}"
-        file_path = os.path.join(UPLOAD_DIR, filename)
-        with open(file_path, "wb") as f:
-            f.write(content)
-        company.logo_s3_path = f"/{file_path}"
+        company.logo_s3_path = await save_uploaded_bytes(
+            content,
+            company_logo_file.filename,
+            "company_logos",
+            company_logo_file.content_type,
+        )
     db.add(company)
     await db.flush()
     await subscription_service.create_trial_subscription(
@@ -578,7 +564,7 @@ async def create_company_by_superadmin_service(
         company_id=company.id,
     )
     if admin_profile_picture_file and admin_profile_picture_file.filename:
-        UPLOAD_DIR = "static/admin_profiles"
+        UPLOAD_DIR = "admin_profiles"
         admin_user.profile_picture_url = await save_uploaded_file(
             admin_profile_picture_file,
             UPLOAD_DIR,

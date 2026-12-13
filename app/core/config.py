@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     S3_AWS_ACCESS_KEY_ID: str
     S3_AWS_SECRET_ACCESS_KEY: str
     S3_BUCKET_NAME: str
-    PUBLIC_S3_BASE_URL: str = "https://1xg7ah.leapcellobj.com"
+    PUBLIC_S3_BASE_URL: Optional[str] = None
 
     # Brevo (SendGrid) settings
     BREVO_API_KEY: str 
