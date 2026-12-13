@@ -7,6 +7,7 @@ import app.repository.document_repository as doc_repo_module
 from app.modules.documents.ocr_service import extract_text_from_file
 from app.modules.documents.rag_service import RAGService
 from app.models.document_model import DocumentStatus
+from app.utils.object_storage import download_object
 
 # --- Logic for failure handling ---
 
@@ -31,24 +32,17 @@ async def _run_ocr_processing(document_id: int):
     from app.core.database import db_manager
     async with db_manager.async_session_maker() as db:
         doc = await doc_repo_module.document_repository.get_document(db, document_id)
-        if not doc or not doc.temp_storage_path:
+        if not doc or not (doc.s3_path or doc.temp_storage_path):
             print(f"[OCR Task] Document with ID {document_id} not found or has no temp storage path.")
             return
 
-        if not os.path.exists(doc.temp_storage_path):
-            print(f"[OCR Task] Temporary file not found for document {document_id} at path {doc.temp_storage_path}.")
-            await _handle_task_failure(document_id, 'OCR', FileNotFoundError(f"Temporary file not found at {doc.temp_storage_path}"))
-            return
-
-        print(f"[OCR Task] Starting OCR for document: {doc.title} (ID: {document_id}) from path {doc.temp_storage_path}")
+        object_key = doc.s3_path or doc.temp_storage_path
+        print(f"[OCR Task] Starting OCR for document: {doc.title} (ID: {document_id}) from object {object_key}")
         
         await doc_repo_module.document_repository.update_document_status_and_reason(db, document_id, DocumentStatus.OCR_PROCESSING)
 
-        local_temp_path = doc.temp_storage_path # Store path for cleanup
-
         try:
-            with open(local_temp_path, "rb") as f:
-                file_bytes = f.read()
+            file_bytes = await asyncio.to_thread(download_object, object_key)
 
             print(f"[OCR Task] Document {document_id} content_type: {doc.content_type}")
             extracted_text = await extract_text_from_file(file_bytes, doc.content_type)
@@ -67,11 +61,6 @@ async def _run_ocr_processing(document_id: int):
             # Re-raise the exception to be handled by Celery's retry/failure mechanism
             raise e
         finally:
-            # Clean up the temporary file after processing
-            if os.path.exists(local_temp_path):
-                os.remove(local_temp_path)
-                print(f"[OCR Task] Removed temporary file: {local_temp_path}")
-            # Clear the temp_storage_path from the database record
             await doc_repo_module.document_repository.clear_temp_storage_path(db, document_id)
 
 

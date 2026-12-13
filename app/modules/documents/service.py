@@ -1,20 +1,18 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import UploadFile, HTTPException
 from typing import List, Optional
-import os
-import pathlib
 import uuid
-from botocore.exceptions import ClientError
+import asyncio
 
 from app.models.user_model import Users
 from app.models.document_model import DocumentStatus
 from app.schemas import document_schema
 from app.repository.document_repository import document_repository
-from app.core.config import settings
 from app.modules.documents.rag_service import rag_service
 from app.utils.activity_logger import log_activity
 from app.utils.user_identifier import get_user_identifier
 from app.modules.subscription.service import subscription_service
+from app.utils.object_storage import upload_object, delete_object
 
 
 async def upload_document_service(
@@ -38,24 +36,22 @@ async def upload_document_service(
                 detail=f"Dokumen sudah mencapai batas maksimum untuk paket Anda ({document_quota}). Silakan hapus dokumen lama atau upgrade paket.",
             )
 
-    temp_dir = pathlib.Path("tmp/smartai_uploads")
-    temp_dir.mkdir(parents=True, exist_ok=True)
-
     safe_filename = "".join(c for c in file.filename if c.isalnum() or c in ('.', '-', '_')).rstrip()
     unique_id = uuid.uuid4()
-    temp_file_path = temp_dir / f"{unique_id}-{safe_filename}"
+    object_key = f"documents/{current_user.company_id}/{unique_id}-{safe_filename}"
 
     try:
-        with open(temp_file_path, "wb") as buffer:
-            buffer.write(await file.read())
+        content = await file.read()
+        await asyncio.to_thread(upload_object, object_key, content, file.content_type)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to save temporary file: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to upload document to object storage: {e}")
 
     doc_create = document_schema.DocumentCreate(
         title=name,
         company_id=current_user.company_id,
         content_type=file.content_type,
-        temp_storage_path=str(temp_file_path),
+        temp_storage_path=object_key,
+        s3_path=object_key,
         tags=tags
     )
     db_document = await document_repository.create_document(db=db, document=doc_create)
@@ -90,7 +86,7 @@ async def retry_document_upload_service(
     if not db_document or db_document.company_id != current_user.company_id:
         raise HTTPException(status_code=404, detail="Document not found.")
 
-    if db_document.temp_storage_path and os.path.exists(db_document.temp_storage_path):
+    if db_document.s3_path:
         updated_doc = await document_repository.update_document_status_and_reason(
             db, document_id=document_id, status=DocumentStatus.UPLOADED, reason=None
         )
@@ -110,7 +106,7 @@ async def retry_document_upload_service(
 
     raise HTTPException(
         status_code=400,
-        detail="Cannot retry: The temporary file for this document no longer exists. Document is unrecoverable."
+        detail="Cannot retry: the source document is not available in object storage."
     )
 
 
@@ -296,12 +292,11 @@ async def delete_document_service(
             company_id=db_document.company_id
         )
 
-        if db_document.temp_storage_path and os.path.exists(db_document.temp_storage_path):
+        if db_document.s3_path:
             try:
-                os.remove(db_document.temp_storage_path)
-                print(f"[Delete Document] Removed temporary file: {db_document.temp_storage_path}")
-            except OSError as e:
-                print(f"[Delete Document] Error: Failed to remove temporary file {db_document.temp_storage_path}: {e}")
+                await asyncio.to_thread(delete_object, db_document.s3_path)
+            except Exception as e:
+                print(f"[Delete Document] Error removing object {db_document.s3_path}: {e}")
 
         await document_repository.delete_document(db=db, document_id=document_id)
 

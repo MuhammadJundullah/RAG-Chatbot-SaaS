@@ -81,7 +81,7 @@ class SubscriptionService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found for this company")
         return subscription
 
-    async def get_subscription_by_company_optional(self, db: AsyncSession, company_id: int) -> Subscription | None:
+    async def get_subscription_by_company_optional(self, db: AsyncSession, company_id: int) -> Optional[Subscription]:
         """Best-effort lookup without raising when missing."""
         result = await db.execute(
             select(Subscription).options(joinedload(Subscription.plan)).filter(Subscription.company_id == company_id)
@@ -370,7 +370,7 @@ class SubscriptionService:
         sub.current_question_usage += 1
         await db.commit()
 
-    async def fetch_receipt_live(self, transaction: Transaction) -> dict | None:
+    async def fetch_receipt_live(self, transaction: Transaction) -> Optional[dict]:
         """Ambil bukti transaksi langsung dari iPaymu (tanpa cache)."""
         trx_id = transaction.payment_reference or str(transaction.id)
         return await ipaymu_service.fetch_transaction_detail(trx_id)

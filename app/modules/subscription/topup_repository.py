@@ -18,7 +18,7 @@ class TopUpPackageRepository:
         result = await db.execute(stmt)
         return result.scalars().all()
 
-    async def get_by_type(self, db: AsyncSession, package_type: str) -> TopUpPackage | None:
+    async def get_by_type(self, db: AsyncSession, package_type: str) -> Optional[TopUpPackage]:
         stmt = select(TopUpPackage).where(TopUpPackage.package_type == package_type)
         result = await db.execute(stmt)
         return result.scalars().first()

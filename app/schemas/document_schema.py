@@ -19,6 +19,7 @@ class DocumentCreate(BaseModel):
     title: str
     company_id: int
     temp_storage_path: str
+    s3_path: Optional[str] = None
     content_type: Optional[str] = None
     tags: List[str] = [] 
     # uploaded_at is set by the system, not provided in create request

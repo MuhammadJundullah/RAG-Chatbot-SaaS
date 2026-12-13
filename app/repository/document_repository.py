@@ -71,7 +71,7 @@ class DocumentRepository(BaseRepository[document_model.Documents]):
             await db.refresh(db_document)
         return db_document
 
-    async def update_document_status_and_reason(self, db: AsyncSession, document_id: int, status: document_model.DocumentStatus, reason: str | None = None) -> Optional[document_model.Documents]:
+    async def update_document_status_and_reason(self, db: AsyncSession, document_id: int, status: document_model.DocumentStatus, reason: Optional[str] = None) -> Optional[document_model.Documents]:
         """Updates the status and optionally the failure reason of a document."""
         db_document = await self.get(db, document_id)
         if db_document:

@@ -1,3 +1,4 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -57,7 +58,7 @@ async def get_available_plans(
     )
     plans = result.scalars().all()
 
-    def format_quota(value: int | None, label: str) -> str:
+    def format_quota(value: Optional[int], label: str) -> str:
         return "Tanpa batas" if value is None or value == -1 else f"{value} {label}"
 
     def format_bool(flag: bool, true_label: str, false_label: str) -> str:
@@ -242,8 +243,8 @@ async def get_transaction_receipt(
     summary="Dapatkan bukti pembayaran berdasarkan trx_id (payment_reference) atau id transaksi",
 )
 async def get_transaction_receipt_by_reference(
-    trx_id: str | None = None,
-    transaction_id: int | None = None,
+    trx_id: Optional[str] = None,
+    transaction_id: Optional[int] = None,
     current_user: Users = Depends(get_current_company_admin),
     db: AsyncSession = Depends(get_db),
 ):
@@ -301,7 +302,7 @@ async def get_transaction_receipt_by_reference(
     summary="Halaman sukses pembayaran berdasarkan trx_id",
 )
 async def get_payment_success_info(
-    trx_id: str | None = None,
+    trx_id: Optional[str] = None,
     current_user: Users = Depends(get_current_company_admin),
     db: AsyncSession = Depends(get_db),
 ):

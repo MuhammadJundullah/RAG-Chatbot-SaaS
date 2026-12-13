@@ -154,7 +154,7 @@ class IPaymuService:
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"An unexpected error occurred: {e}")
 
-    async def fetch_transaction_detail(self, transaction_id: str) -> dict | None:
+    async def fetch_transaction_detail(self, transaction_id: str) -> Optional[dict]:
         """Ambil detail transaksi dari iPaymu untuk kebutuhan bukti pembayaran."""
         if not transaction_id:
             return None

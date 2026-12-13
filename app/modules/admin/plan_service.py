@@ -1,3 +1,4 @@
+from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -45,7 +46,7 @@ class PlanService:
         await db.refresh(db_plan)
         return db_plan
 
-    async def update_price_by_name(self, db: AsyncSession, name: str, price: int) -> Plan | None:
+    async def update_price_by_name(self, db: AsyncSession, name: str, price: int) -> Optional[Plan]:
         result = await db.execute(select(Plan).filter(Plan.name == name))
         plan = result.scalars().first()
         if not plan:

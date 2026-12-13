@@ -29,20 +29,6 @@ app = FastAPI(
     version="1.0.0"
 )
 
-
-@app.on_event("startup")
-async def log_environment_configuration():
-    logger.info("Process environment (%d variables):", len(os.environ))
-    for name, value in sorted(os.environ.items()):
-        logger.info("  %s=%r", name, value)
-
-    # Nilai efektif Settings (termasuk default dan isi file .env)
-    logger.info("Effective settings:")
-    for name, value in sorted(settings.model_dump().items()):
-        if hasattr(value, "get_secret_value"):  # SecretStr
-            value = value.get_secret_value()
-        logger.info("  %s=%r", name, value)
-
 # Mount static files directory
 app.mount("/static", StaticFiles(directory="static"), name="static")
 # Register global exception handlers

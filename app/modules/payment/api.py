@@ -1,4 +1,5 @@
 import json
+from typing import Optional
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,7 +12,7 @@ from app.modules.subscription.service import subscription_service
 
 router = APIRouter()
 
-def _is_success(status_val: str | None, status_code: str | None) -> bool:
+def _is_success(status_val: Optional[str], status_code: Optional[str]) -> bool:
     """Return True when the webhook indicates payment success."""
     if status_val:
         lowered = status_val.lower()
@@ -23,7 +24,7 @@ def _is_success(status_val: str | None, status_code: str | None) -> bool:
     return False
 
 
-def _is_expired(status_val: str | None, status_code: str | None) -> bool:
+def _is_expired(status_val: Optional[str], status_code: Optional[str]) -> bool:
     """Return True when the webhook indicates payment expired/cancelled."""
     if status_val and status_val.lower() in {"expired", "cancelled", "canceled"}:
         return True
