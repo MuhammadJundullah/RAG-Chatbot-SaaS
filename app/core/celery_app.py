@@ -15,6 +15,7 @@ celery_app = Celery(
 
 celery_app.conf.update(
     task_track_started=True,
+    broker_connection_retry_on_startup=True,
     beat_schedule={
         'check-expired-subscriptions-daily': {
             'task': 'tasks.check_expired_subscriptions',
