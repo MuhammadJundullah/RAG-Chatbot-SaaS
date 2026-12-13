@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     S3_AWS_SECRET_ACCESS_KEY: str
     S3_BUCKET_NAME: str
     PUBLIC_S3_BASE_URL: Optional[str] = None
+    S3_PRESIGNED_URL_EXPIRES_IN: int = 3600
 
     # Brevo (SendGrid) settings
     BREVO_API_KEY: str 

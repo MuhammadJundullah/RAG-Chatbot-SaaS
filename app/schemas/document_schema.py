@@ -2,7 +2,7 @@ from pydantic import BaseModel, field_validator
 from typing import Optional, List
 from datetime import datetime
 from app.models.document_model import DocumentStatus
-from app.utils.object_storage import public_object_url
+from app.utils.object_storage import presigned_object_url
 
 class DocumentBase(BaseModel):
     """Base schema for a document, containing common fields."""
@@ -18,9 +18,7 @@ class DocumentBase(BaseModel):
     @field_validator("s3_path", mode="before")
     @classmethod
     def build_s3_url(cls, value: Optional[str]) -> Optional[str]:
-        if value and not value.startswith(("http://", "https://")):
-            return public_object_url(value)
-        return value
+        return presigned_object_url(value) if value else value
 
 class DocumentCreate(BaseModel):
     """Schema used for creating a new document record in the database."""
@@ -56,3 +54,9 @@ class DocumentUpdateContentRequest(BaseModel):
 class ReferencedDocument(BaseModel):
     id: int
     title: str
+    s3_path: Optional[str] = None
+
+    @field_validator("s3_path", mode="before")
+    @classmethod
+    def build_s3_url(cls, value: Optional[str]) -> Optional[str]:
+        return presigned_object_url(value) if value else value

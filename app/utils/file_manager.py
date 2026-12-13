@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 from fastapi import UploadFile
 
 from app.core.config import settings
-from app.utils.object_storage import delete_object, public_object_url, upload_object
+from app.utils.object_storage import delete_object, upload_object
 
 
 def _object_key_from_upload_dir(upload_dir: str, filename: str) -> str:
@@ -25,7 +25,7 @@ async def save_uploaded_bytes(
 ) -> str:
     key = _object_key_from_upload_dir(upload_dir, filename)
     await asyncio.to_thread(upload_object, key, content, content_type)
-    return public_object_url(key)
+    return key
 
 
 async def save_uploaded_file(file: UploadFile, upload_dir: str) -> str:

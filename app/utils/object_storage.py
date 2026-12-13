@@ -1,6 +1,7 @@
 import boto3
 from typing import Optional
 from botocore.config import Config
+from urllib.parse import urlparse
 
 from app.core.config import settings
 
@@ -30,9 +31,25 @@ def delete_object(key: str) -> None:
     _client().delete_object(Bucket=settings.S3_BUCKET_NAME, Key=key)
 
 
-def public_object_url(key: str) -> str:
-    base_url = (
-        settings.PUBLIC_S3_BASE_URL or
-        f"{settings.S3_ENDPOINT_URL.rstrip('/')}/{settings.S3_BUCKET_NAME}"
+def _storage_base_url() -> str:
+    return (
+        settings.PUBLIC_S3_BASE_URL
+        or f"{settings.S3_ENDPOINT_URL.rstrip('/')}/{settings.S3_BUCKET_NAME}"
     ).rstrip("/")
-    return f"{base_url}/{key.lstrip('/')}"
+
+
+def presigned_object_url(reference: str) -> str:
+    """Turn a bucket key or legacy direct bucket URL into a temporary GET URL."""
+    base_url = _storage_base_url()
+    if reference.startswith(f"{base_url}/"):
+        key = reference[len(base_url) + 1:].split("?", 1)[0]
+    elif not urlparse(reference).scheme and reference.startswith(("uploads/", "documents/")):
+        key = reference
+    else:
+        return reference
+
+    return _client().generate_presigned_url(
+        "get_object",
+        Params={"Bucket": settings.S3_BUCKET_NAME, "Key": key},
+        ExpiresIn=settings.S3_PRESIGNED_URL_EXPIRES_IN,
+    )
