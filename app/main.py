@@ -1,3 +1,6 @@
+import logging
+import os
+
 from fastapi import FastAPI, Depends
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,12 +20,28 @@ from app.core.dependencies import get_db
 from app.core.global_error_handler import register_global_exception_handlers 
 from app.core.config import settings
 
+logger = logging.getLogger(__name__)
+
 # No complex lifespan needed with gevent and simple singleton initialization
 app = FastAPI(
     title="Multi-Tenant Company Chatbot API",
     description="A SaaS platform for company-specific AI chatbots using RAG and Database Integration.",
     version="1.0.0"
 )
+
+
+@app.on_event("startup")
+async def log_environment_configuration():
+    logger.info("Process environment (%d variables):", len(os.environ))
+    for name, value in sorted(os.environ.items()):
+        logger.info("  %s=%r", name, value)
+
+    # Nilai efektif Settings (termasuk default dan isi file .env)
+    logger.info("Effective settings:")
+    for name, value in sorted(settings.model_dump().items()):
+        if hasattr(value, "get_secret_value"):  # SecretStr
+            value = value.get_secret_value()
+        logger.info("  %s=%r", name, value)
 
 # Mount static files directory
 app.mount("/static", StaticFiles(directory="static"), name="static")

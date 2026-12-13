@@ -23,5 +23,3 @@ Dokumentasi OpenAPI tersedia di `/docs` saat server berjalan. Endpoint API mengg
 - [Company Admin](docs/company-admin.md)
 - [Employee](docs/employee.md)
 - [Super Admin](docs/super-admin.md)
-
-update
