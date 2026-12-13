@@ -39,7 +39,8 @@ async def read_all_chatlogs_as_admin(
     return await chatlog_service.get_chatlogs_as_admin(db, skip=skip, limit=limit)
 
 
-@company_admin_router.get("/", response_model=chatlog_schema.PaginatedChatlogResponse)
+@company_admin_router.get("", response_model=chatlog_schema.PaginatedChatlogResponse)
+@company_admin_router.get("/", response_model=chatlog_schema.PaginatedChatlogResponse, include_in_schema=False)
 async def read_chatlogs_as_company_admin(
     db: AsyncSession = Depends(get_db),
     current_user: Users = Depends(get_current_company_admin),
