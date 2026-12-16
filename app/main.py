@@ -39,7 +39,7 @@ async def shutdown_event():
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "https://smart-ai-frontend-wine.vercel.app", "https://145.79.15.190", "https://smart-ai.rf.gd", "http://orbitsmartai.vercel.app"],
+    allow_origins=["http://localhost:5173", "https://smart-ai-frontend-wine.vercel.app", "https://145.79.15.190", "https://smart-ai.rf.gd", "https://orbitsmartai.vercel.app"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
